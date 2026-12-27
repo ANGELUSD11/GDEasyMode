@@ -8,8 +8,10 @@
 #include <Geode/modify/LevelTools.hpp>
 #include <Geode/modify/LocalLevelManager.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/utils/cocos.hpp>
 #include <Geode/utils/string.hpp>
 
+#include <algorithm>
 #include <string>
 #include <unordered_map>
 
@@ -18,7 +20,8 @@ using namespace gdeasy;
 
 namespace {
 
-constexpr std::string_view kEasyTagSuffix = " [Easy]";
+constexpr std::string_view kEasyTagSuffix = " (Easy)";
+constexpr std::string_view kLegacyEasyTagSuffix = " [Easy]";
 
 struct VanillaAudioMeta {
     std::string songIDs;
@@ -66,13 +69,21 @@ bool isReplacedOfficialLevel(GJGameLevel* level) {
     return id > 0 && EasyLevelRegistry::get().hasReplacement(id);
 }
 
-// Self-heals any legacy " [Easy]" suffix that an older build may have persisted in GLM_01 (CCGameManager.dat).
+// Self-heals any legacy " [Easy]" / " (Easy)" suffix persisted in GLM_01 (CCGameManager.dat).
 void sanitizePersistedLevelName(GJGameLevel* level) {
     if (!level) {
         return;
     }
-    while (string::endsWith(level->m_levelName, kEasyTagSuffix)) {
-        level->m_levelName.resize(level->m_levelName.size() - kEasyTagSuffix.size());
+    bool stripped = true;
+    while (stripped) {
+        stripped = false;
+        if (string::endsWith(level->m_levelName, kEasyTagSuffix)) {
+            level->m_levelName.resize(level->m_levelName.size() - kEasyTagSuffix.size());
+            stripped = true;
+        } else if (string::endsWith(level->m_levelName, kLegacyEasyTagSuffix)) {
+            level->m_levelName.resize(level->m_levelName.size() - kLegacyEasyTagSuffix.size());
+            stripped = true;
+        }
     }
 }
 
@@ -357,8 +368,8 @@ class $modify(EasyGameLevelManager, GameLevelManager) {
     }
 };
 
-// 4. Visual-only "[Easy]" indicator on LevelPage::m_nameLabel (Post hook after geode.node-ids).
-//    Never mutates GJGameLevel::m_levelName, preventing CCGameManager.dat save pollution and mod conflicts.
+// 4. Visual-only "(Easy)" indicator on LevelPage using Geode Node IDs & geode::cocos::limitNodeSize.
+//    Never mutates GJGameLevel::m_levelName and dynamically constrains the label to m_levelDisplay's bounds.
 class $modify(EasyLevelPage, LevelPage) {
     static void onModify(auto& self) {
         checkPriority(
@@ -372,11 +383,52 @@ class $modify(EasyLevelPage, LevelPage) {
         sanitizePersistedLevelName(level);
         LevelPage::updateDynamicPage(level);
 
-        if (g_modEnabled && g_showEasyTag && m_nameLabel && isReplacedOfficialLevel(level)) {
-            std::string display = fmt::format("{}{}", level->m_levelName, kEasyTagSuffix);
-            m_nameLabel->setString(display.c_str());
-            m_nameLabel->limitLabelWidth(290.f, m_nameLabel->getScale(), 0.35f);
+        if (!g_modEnabled || !g_showEasyTag || !isReplacedOfficialLevel(level)) {
+            return;
         }
+
+        auto* nameLabel = typeinfo_cast<CCLabelBMFont*>(this->getChildByIDRecursive("level-name-label"));
+        if (!nameLabel) {
+            nameLabel = m_nameLabel;
+        }
+        if (!nameLabel) {
+            return;
+        }
+
+        std::string const display = fmt::format("{}{}", level->m_levelName, kEasyTagSuffix);
+        nameLabel->setString(display.c_str());
+
+        // Compute real available width inside the LevelPage card container (m_levelDisplay)
+        float availableWidth = 230.f;
+        CCNode* container = m_levelDisplay;
+        if (!container) {
+            container = this->getChildByIDRecursive("scale-9-sprite");
+        }
+        if (CCNode* labelParent = nameLabel->getParent(); container && labelParent && container->getContentWidth() > 0.f) {
+            constexpr float kHorizontalPadding = 20.f;
+            CCPoint const rightWorld = container->convertToWorldSpace(
+                ccp(container->getContentWidth() - kHorizontalPadding, 0.f)
+            );
+            CCPoint const leftWorld = container->convertToWorldSpace(
+                ccp(kHorizontalPadding, 0.f)
+            );
+            float const rightInParent = labelParent->convertToNodeSpace(rightWorld).x;
+            float const leftInParent = labelParent->convertToNodeSpace(leftWorld).x;
+            float const labelX = nameLabel->getPositionX();
+            float const anchorX = nameLabel->getAnchorPoint().x;
+
+            if (anchorX < 0.25f) {
+                availableWidth = rightInParent - labelX;
+            } else if (anchorX > 0.75f) {
+                availableWidth = labelX - leftInParent;
+            } else {
+                float const halfSpan = std::min(labelX - leftInParent, rightInParent - labelX);
+                availableWidth = halfSpan * 2.f;
+            }
+        }
+
+        availableWidth = std::max(availableWidth, 80.f);
+        geode::cocos::limitNodeSize(nameLabel, { availableWidth, 32.f }, 0.85f, 0.2f);
     }
 };
 
