@@ -1,0 +1,39 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "angelusd11.gdeasymod",
+	"name": "GD Easy Official Levels",
+	"version": "v1.1.0",
+	"developer": "ANGELUSD11",
+	"description": "Replaces official Geometry Dash levels with easy .gdlvl versions.",
+	"resources": {
+		"files": [
+			"resources/levels/*.gdlvl"
+		]
+	},
+	"settings": {
+		"enabled": {
+			"type": "bool",
+			"name": "Enable Easy Levels",
+			"description": "Replaces official main levels with their packaged easy .gdlvl versions.",
+			"default": true
+		},
+		"safe-mode": {
+			"type": "bool",
+			"name": "Safe Mode (Protect Stats)",
+			"description": "Prevents saving percentages, stars, orbs, coins, or demons while playing a replaced easy level.",
+			"default": true
+		},
+		"show-easy-tag": {
+			"type": "bool",
+			"name": "Mark Replaced Level Names",
+			"description": "Appends '[Easy]' to the level name in-game when a level has an active .gdlvl replacement.",
+			"default": true
+		}
+	}
+}
