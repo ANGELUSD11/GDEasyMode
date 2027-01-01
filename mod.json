@@ -2,9 +2,7 @@
 	"geode": "6.1.0",
 	"gd": {
 		"win": "2.2091",
-		"android": "2.2091",
-		"mac": "2.2091",
-		"ios": "2.2091"
+		"android": "2.2091"
 	},
 	"id": "angelusd11.gdeasymod",
 	"name": "GD Easy Official Levels",
@@ -32,7 +30,7 @@
 		"show-easy-tag": {
 			"type": "bool",
 			"name": "Mark Replaced Level Names",
-			"description": "Appends '[Easy]' to the level name in-game when a level has an active .gdlvl replacement.",
+			"description": "Appends ' (Easy)' to the level name in-game when a level has an active .gdlvl replacement.",
 			"default": true
 		}
 	}
